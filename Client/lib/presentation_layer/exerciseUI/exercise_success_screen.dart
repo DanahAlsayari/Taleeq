@@ -231,65 +231,47 @@ Container(
           ],
         ),
       
-        if (previousScore == null || scoreChange != null) ...[
+// Supportive message
+if (previousScore == null || scoreChange != null) ...[
   const SizedBox(height: 12),
 
-  Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      gradient: const LinearGradient(
-        colors: [
-          Color(0xFFE8F3EF),
-          Color(0xFFF5F9F7),
-        ],
-        begin: Alignment.topRight,
-        end: Alignment.bottomLeft,
-      ),
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(
-        color: const Color(0xFFDCEBE5),
-      ),
-    ),
+  Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
     child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      textDirection: TextDirection.rtl,
       children: [
-        Container(
-          width: 32,
-          height: 32,
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(
-            Icons.auto_awesome_outlined,
-            color: Color(0xFF6FA7A3),
-            size: 18,
+        const Icon(
+          Icons.auto_awesome_outlined,
+          color: Color(0xFF6FA7A3),
+          size: 21,
+        ),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            previousScore == null
+                ? 'أول محاولة لك بهالتمرين، وهذا وحده إنجاز'
+                : scoreChange! > 0
+                    ? 'تدريبك يؤتي ثماره'
+                    : scoreChange < 0
+                        ? 'لا بأس بالتأتأة، فكلامك يستحق أن يُسمع دائمًا'
+                        : 'ثباتك قوة، استمر',
+            textAlign: TextAlign.right,
+            textDirection: TextDirection.rtl,
+            style: const TextStyle(
+              color: Color(0xFF477B75),
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              height: 1.7,
+            ),
           ),
         ),
-        const SizedBox(width: 10),
-        Expanded(
-  child: Text(
-    previousScore == null
-        ? 'أول محاولة لك بهالتمرين، وهذا وحده إنجاز'
-        : scoreChange! > 0
-            ? 'تدريبك يؤتي ثماره'
-            : scoreChange < 0
-                ? 'التقدم لا يسير في خط مستقيم، وأنت على الطريق'
-                : 'ثباتك قوة، استمر',
-    textAlign: TextAlign.right,
-    style: const TextStyle(
-      color: Color(0xFF477B75),
-      fontSize: 11,
-      fontWeight: FontWeight.w500,
-      height: 1.7,
-    ),
-  ),
-),
-
       ],
     ),
   ),
+
   const SizedBox(height: 8),
+
 ],
 
       const Divider(
