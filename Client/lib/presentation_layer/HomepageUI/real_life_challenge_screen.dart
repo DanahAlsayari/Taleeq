@@ -53,8 +53,38 @@ class _RealLifeChallengeScreenState extends State<RealLifeChallengeScreen> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    showDialog<void>(
+      context: context,
+      builder: (_) => _statusDialog(message: message, loading: false),
+    );
+  }
+
+  Future<Map<String, dynamic>> _withProgress(
+    Future<Map<String, dynamic>> Function() action,
+    String message,
+  ) async {
+    FocusScope.of(context).unfocus();
+
+    final navigator = Navigator.of(context, rootNavigator: true);
+
+    final route = DialogRoute<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => PopScope(
+        canPop: false,
+        child: _statusDialog(message: message, loading: true),
+      ),
+    );
+
+    navigator.push(route);
+
+    try {
+      return await action();
+    } finally {
+      if (route.isActive) {
+        navigator.removeRoute(route);
+      }
+    }
   }
 
   void _applyChallenge(Map<String, dynamic> challenge) {
@@ -100,9 +130,12 @@ class _RealLifeChallengeScreenState extends State<RealLifeChallengeScreen> {
     });
 
     try {
-      final updated = await _service.updateCompletion(
-        attemptId: _challenge!['id'] as int,
-        isCompleted: !_completed,
+      final updated = await _withProgress(
+        () => _service.updateCompletion(
+          attemptId: _challenge!['id'] as int,
+          isCompleted: !_completed,
+        ),
+        'جارٍ تحديث حالة التحدّي...',
       );
 
       if (!mounted) return;
@@ -133,31 +166,123 @@ class _RealLifeChallengeScreenState extends State<RealLifeChallengeScreen> {
     if (_busy || !_completed || !_hasUnsavedChanges) return;
 
     FocusScope.of(context).unfocus();
+    setState(() => _busy = true);
 
-    setState(() {
-      _busy = true;
-    });
+    final dialogNavigator = Navigator.of(context, rootNavigator: true);
+
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => PopScope(
+        canPop: false,
+        child: _statusDialog(message: 'جارٍ حفظ تجربتك...', loading: true),
+      ),
+    );
+
+    Map<String, dynamic>? updated;
+    Object? saveError;
 
     try {
-      final updated = await _service.saveReflection(
+      updated = await _service.saveReflection(
         attemptId: _challenge!['id'] as int,
         reflection: _reflectionController.text,
       );
-
-      if (!mounted) return;
-
-      _applyChallenge(updated);
-      _showMessage('تم حفظ تجربتك.');
     } catch (error) {
-      if (!mounted) return;
-      _showMessage(_errorMessage(error));
+      saveError = error;
     } finally {
+      dialogNavigator.pop();
       if (mounted) {
-        setState(() {
-          _busy = false;
-        });
+        setState(() => _busy = false);
       }
     }
+
+    if (!mounted) return;
+
+    if (saveError != null) {
+      _showMessage(_errorMessage(saveError));
+      return;
+    }
+
+    _applyChallenge(updated!);
+
+    await showDialog<void>(
+      context: context,
+      builder: (_) =>
+          _statusDialog(message: 'تم حفظ تجربتك بنجاح', loading: false),
+    );
+  }
+
+  Widget _statusDialog({required String message, required bool loading}) {
+    const teal = Color(0xFF1F5F5A);
+
+    return Dialog(
+      backgroundColor: const Color(0xFFFCFAF6),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (loading)
+              const SizedBox(
+                width: 36,
+                height: 36,
+                child: CircularProgressIndicator(
+                  color: Color(0xFF6FA7A3),
+                  strokeWidth: 3,
+                ),
+              )
+            else
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFE8F3EF),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  message.startsWith('أحسنت') ||
+                          message.startsWith('تم ') ||
+                          message.startsWith('تحدٍّ جديد')
+                      ? Icons.check_rounded
+                      : Icons.info_outline_rounded,
+                  color: teal,
+                  size: 34,
+                ),
+              ),
+            const SizedBox(height: 20),
+            Text(
+              message,
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: 'Tajawal',
+                color: teal,
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            if (!loading) ...[
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: teal,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  onPressed: () =>
+                      Navigator.of(context, rootNavigator: true).pop(),
+                  child: const Text('حسنًا'),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _nextChallenge() async {
@@ -168,8 +293,9 @@ class _RealLifeChallengeScreenState extends State<RealLifeChallengeScreen> {
     });
 
     try {
-      final next = await _service.nextChallenge(
-        attemptId: _challenge!['id'] as int,
+      final next = await _withProgress(
+        () => _service.nextChallenge(attemptId: _challenge!['id'] as int),
+        'جارٍ تجهيز تحدّيك الجديد...',
       );
 
       if (!mounted) return;
@@ -308,10 +434,9 @@ class _RealLifeChallengeScreenState extends State<RealLifeChallengeScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          FilledButton.icon(
+          FilledButton(
             onPressed: _busy || !_hasUnsavedChanges ? null : _saveReflection,
-            icon: const Icon(Icons.save_outlined),
-            label: const Text('حفظ تجربتي'),
+            child: const Text('حفظ تجربتي'),
           ),
         ],
       ),
@@ -354,27 +479,16 @@ class _RealLifeChallengeScreenState extends State<RealLifeChallengeScreen> {
           _buildChallenge(),
           const SizedBox(height: 20),
           if (_completed) ...[
-            const Row(
-              children: [
-                Icon(Icons.check_circle, color: _teal),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'تم إكمال التحدّي',
-                    style: TextStyle(
-                      color: _teal,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 17,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            TextButton.icon(
+            OutlinedButton.icon(
               onPressed: _busy ? null : _changeCompletion,
-              icon: const Icon(Icons.undo),
-              label: const Text('إلغاء تحديد الإكمال'),
+              icon: const Icon(Icons.check_circle),
+              label: const Text('تم إكمال التحدّي'),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'اضغط مرة أخرى لإلغاء تحديد الإكمال.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: _muted, fontSize: 13),
             ),
             const SizedBox(height: 12),
             _buildReflection(),
@@ -413,10 +527,6 @@ class _RealLifeChallengeScreenState extends State<RealLifeChallengeScreen> {
                 style: TextStyle(color: _muted, height: 1.6),
               ),
             ],
-          ],
-          if (_busy) ...[
-            const SizedBox(height: 18),
-            const LinearProgressIndicator(color: _teal),
           ],
         ],
       ),
