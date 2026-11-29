@@ -210,7 +210,7 @@ def submit_pre_assessment(
 
     # Save the selected goals from pre-assessment question 6.
     goal_answer = next(
-        (answer for answer in data.answers if answer.question_id == 6),
+        (answer for answer in data.answers if answer.question_id == 8),
         None,
     )
 
