@@ -135,7 +135,7 @@ class _RealLifeChallengeScreenState extends State<RealLifeChallengeScreen> {
           attemptId: _challenge!['id'] as int,
           isCompleted: !_completed,
         ),
-        'جارٍ تحديث حالة التحدّي...',
+        'جار تحديث حالة التحدّي...',
       );
 
       if (!mounted) return;
@@ -175,7 +175,7 @@ class _RealLifeChallengeScreenState extends State<RealLifeChallengeScreen> {
       barrierDismissible: false,
       builder: (_) => PopScope(
         canPop: false,
-        child: _statusDialog(message: 'جارٍ حفظ تجربتك...', loading: true),
+        child: _statusDialog(message: 'جار حفظ تجربتك...', loading: true),
       ),
     );
 
@@ -242,7 +242,7 @@ class _RealLifeChallengeScreenState extends State<RealLifeChallengeScreen> {
                 child: Icon(
                   message.startsWith('أحسنت') ||
                           message.startsWith('تم ') ||
-                          message.startsWith('تحدٍّ جديد')
+                          message.startsWith('تحد جديد')
                       ? Icons.check_rounded
                       : Icons.info_outline_rounded,
                   color: teal,
@@ -295,14 +295,14 @@ class _RealLifeChallengeScreenState extends State<RealLifeChallengeScreen> {
     try {
       final next = await _withProgress(
         () => _service.nextChallenge(attemptId: _challenge!['id'] as int),
-        'جارٍ تجهيز تحدّيك الجديد...',
+        'جار تجهيز تحديك الجديد...',
       );
 
       if (!mounted) return;
 
       FocusScope.of(context).unfocus();
       _applyChallenge(next);
-      _showMessage('تحدٍّ جديد بانتظارك.');
+      _showMessage('تحد جديد بانتظارك.');
     } catch (error) {
       if (!mounted) return;
       _showMessage(_errorMessage(error));
@@ -406,12 +406,13 @@ class _RealLifeChallengeScreenState extends State<RealLifeChallengeScreen> {
           const SizedBox(height: 6),
           const Text(
             'مشاركتك اختيارية. يمكنك العودة لكتابة تجربتك '
-            'قبل اختيار تحدٍّ جديد.',
+            'قبل اختيار تحد جديد.',
             style: TextStyle(color: _muted, height: 1.6),
           ),
           const SizedBox(height: 14),
           TextField(
             controller: _reflectionController,
+            onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
             enabled: !_busy,
             minLines: 4,
             maxLines: 8,
@@ -472,6 +473,7 @@ class _RealLifeChallengeScreenState extends State<RealLifeChallengeScreen> {
     }
 
     return SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -496,12 +498,12 @@ class _RealLifeChallengeScreenState extends State<RealLifeChallengeScreen> {
             OutlinedButton.icon(
               onPressed: _busy || _hasUnsavedChanges ? null : _nextChallenge,
               icon: const Icon(Icons.arrow_forward),
-              label: const Text('تحدٍّ جديد'),
+              label: const Text('تحد جديد'),
             ),
             const SizedBox(height: 8),
             Text(
               _hasUnsavedChanges
-                  ? 'احفظ تعديلاتك قبل اختيار تحدٍّ جديد.'
+                  ? 'احفظ تعديلاتك قبل اختيار تحد جديد.'
                   : 'ستبقى تجربتك السابقة محفوظة في سجل التحدّيات.',
               textAlign: TextAlign.center,
               style: const TextStyle(color: _muted, fontSize: 13, height: 1.6),

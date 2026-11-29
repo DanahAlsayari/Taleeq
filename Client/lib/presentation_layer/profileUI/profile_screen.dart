@@ -1805,7 +1805,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     'تحدّيات أكملتها وتجارب شاركتها',
                     style: TextStyle(color: Color(0xFF526B68), height: 1.6),
                   ),
-                  trailing: const Icon(Icons.chevron_left, color: darkGreen),
+                  trailing: const Icon(
+                    Icons.chevron_left_rounded,
+                    color: darkGreen,
+                    textDirection: TextDirection.ltr,
+                  ),
                   onTap: () {
                     Navigator.of(context).push<void>(
                       MaterialPageRoute(

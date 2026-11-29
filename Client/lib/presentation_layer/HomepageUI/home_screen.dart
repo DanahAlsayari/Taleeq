@@ -1292,14 +1292,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                     width: isToday ? 1.8 : 1.2,
                                   ),
                                 ),
-                                child: completed
-                                    ? const FittedBox(
-                                        child: Icon(
-                                          Icons.local_fire_department_rounded,
-                                          color: orange,
-                                        ),
-                                      )
-                                    : null,
+                                child: FittedBox(
+                                  child: Icon(
+                                    Icons.local_fire_department_rounded,
+                                    color: completed
+                                        ? orange
+                                        : const Color(0xFFB8B8B8),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
