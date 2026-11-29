@@ -10,6 +10,7 @@ import '../data/training_api_service.dart';
 import '../data/training_repository.dart';
 import '../../../presentation_layer/trainingUI/exercise_prep_screen_prepared.dart';
 
+import 'package:flutter/services.dart';
 import 'package:client/presentation_layer/exerciseUI/exercise_screen.dart';
 import 'package:client/services/technique_service.dart';
 import 'package:client/presentation_layer/error_snackbar.dart';
@@ -433,6 +434,7 @@ class _AiAssistantChatScreenState extends State<AiAssistantChatScreen> {
           padding: const EdgeInsets.all(20),
           child: ListView(
             controller: _scrollController,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             children: [
               for (final message in _messages) ...[
                 if (message['role'] == 'recommendation')
@@ -631,13 +633,13 @@ class _AiAssistantChatScreenState extends State<AiAssistantChatScreen> {
           ),
         ),
         bottomNavigationBar: SafeArea(
-  child: Padding(
-    padding: EdgeInsets.fromLTRB(
-      16,
-      16,
-      16,
-      16 + MediaQuery.of(context).viewInsets.bottom,
-    ),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              16 + MediaQuery.of(context).viewInsets.bottom,
+            ),
             child: Row(
               children: [
                 Expanded(
@@ -651,9 +653,12 @@ class _AiAssistantChatScreenState extends State<AiAssistantChatScreen> {
                     textDirection: TextDirection.rtl,
                     minLines: 1,
                     maxLines: 4,
+                    maxLength: 10000,
+                    maxLengthEnforcement: MaxLengthEnforcement.enforced,
                     decoration: InputDecoration(
                       hintText: 'اكتب رسالتك هنا...',
                       hintStyle: TrainingText.body,
+                      counterText: '',
                       filled: true,
                       fillColor: TrainingColors.surface,
                       border: OutlineInputBorder(
@@ -661,6 +666,9 @@ class _AiAssistantChatScreenState extends State<AiAssistantChatScreen> {
                         borderSide: BorderSide.none,
                       ),
                     ),
+                    onTapOutside: (_) {
+                      FocusScope.of(context).unfocus();
+                    },
                   ),
                 ),
                 const SizedBox(width: 10),
