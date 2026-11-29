@@ -387,7 +387,7 @@ void _retry() {
           Column(
             children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            padding: const EdgeInsets.fromLTRB(20, 15, 20, 16),
             child: Container(
               padding: const EdgeInsets.all(5),
               decoration: BoxDecoration(
@@ -455,6 +455,7 @@ void _retry() {
             ),
         ],
       ),
+      
     );
   }
 
