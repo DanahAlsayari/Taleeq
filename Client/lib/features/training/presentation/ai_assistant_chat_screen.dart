@@ -413,276 +413,346 @@ class _AiAssistantChatScreenState extends State<AiAssistantChatScreen> {
     }
   }
 
+  Future<bool> _confirmExit() async {
+    if (_apiMessages.isEmpty && !_hasMessage) return true;
+
+    FocusScope.of(context).unfocus();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            backgroundColor: const Color(0xFFFCFAF6),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(22),
+            ),
+            title: const Text(
+              'تأكيد الخروج',
+              style: TextStyle(
+                color: Color(0xFF233330),
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            content: const Text(
+              'هل أنت متأكد من رغبتك في الخروج ؟ لن يتم حفظ محادثتك الحالية، وستفقد جميع الرسائل والتوصيات عند الخروج. ',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext, false);
+                },
+                child: const Text(
+                  'إلغاء',
+                  style: TextStyle(color: Colors.grey),
+                ),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext, true);
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.red,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                ),
+                child: const Text('تأكيد الخروج'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    return confirmed ?? false;
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        backgroundColor: TrainingColors.background,
-        appBar: AppBar(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+
+        final confirmed = await _confirmExit();
+
+        if (confirmed && mounted) {
+          Navigator.of(context).pop();
+        }
+      },
+      child: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
           backgroundColor: TrainingColors.background,
-          elevation: 0,
-          centerTitle: true,
-          title: Text(
-            'مساعد طليق',
-            style: TrainingText.categoryTitle.copyWith(
-              color: TrainingColors.primaryDark,
+          appBar: AppBar(
+            backgroundColor: TrainingColors.background,
+            elevation: 0,
+            centerTitle: true,
+            title: Text(
+              'مساعد طليق',
+              style: TrainingText.categoryTitle.copyWith(
+                color: TrainingColors.primaryDark,
+              ),
             ),
           ),
-        ),
-        body: Padding(
-          padding: const EdgeInsets.all(20),
-          child: ListView(
-            controller: _scrollController,
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            children: [
-              for (final message in _messages) ...[
-                if (message['role'] == 'recommendation')
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AiExerciseRecommendationCard(
-                        exerciseName:
-                            message['scenarioName'] as String? ??
-                            _getExerciseName(
-                              message['recommendation']['exercise_type']
-                                  as String,
-                            ),
-                        description:
-                            message['recommendation']['reason'] as String,
-                        isLoading:
-                            _isStartingExercise &&
-                            identical(
-                              _loadingRecommendation,
-                              message['recommendation'],
-                            ),
-                        isDisabled: _isLoading || _isStartingExercise,
-                        onStart: () async {
-                          final recommendation =
-                              message['recommendation'] as Map<String, dynamic>;
+          body: Padding(
+            padding: const EdgeInsets.all(20),
+            child: ListView(
+              controller: _scrollController,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              children: [
+                for (final message in _messages) ...[
+                  if (message['role'] == 'recommendation')
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AiExerciseRecommendationCard(
+                          exerciseName:
+                              message['scenarioName'] as String? ??
+                              _getExerciseName(
+                                message['recommendation']['exercise_type']
+                                    as String,
+                              ),
+                          description:
+                              message['recommendation']['reason'] as String,
+                          isLoading:
+                              _isStartingExercise &&
+                              identical(
+                                _loadingRecommendation,
+                                message['recommendation'],
+                              ),
+                          isDisabled: _isLoading || _isStartingExercise,
+                          onStart: () async {
+                            final recommendation =
+                                message['recommendation']
+                                    as Map<String, dynamic>;
 
-                          try {
-                            switch (recommendation['category']) {
-                              case 'speech':
-                                await _startRecommendedSpeechExercise(
-                                  recommendation,
-                                );
-                                break;
+                            try {
+                              switch (recommendation['category']) {
+                                case 'speech':
+                                  await _startRecommendedSpeechExercise(
+                                    recommendation,
+                                  );
+                                  break;
 
-                              case 'games':
-                                await _startRecommendedGame(recommendation);
-                                break;
+                                case 'games':
+                                  await _startRecommendedGame(recommendation);
+                                  break;
 
-                              case 'scenarios':
-                                await _startRecommendedScenario(recommendation);
-                                break;
+                                case 'scenarios':
+                                  await _startRecommendedScenario(
+                                    recommendation,
+                                  );
+                                  break;
+                              }
+                            } catch (error) {
+                              debugPrint(
+                                'Failed to open recommended exercise: $error',
+                              );
+
+                              if (!mounted) return;
+
+                              ErrorSnackBar.show(
+                                context,
+                                'تعذر بدء التمرين، حاول مرة أخرى.',
+                              );
                             }
-                          } catch (error) {
-                            debugPrint(
-                              'Failed to open recommended exercise: $error',
-                            );
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 10,
+                          children: [
+                            ActionChip(
+                              avatar: Icon(
+                                Icons.info_outline_rounded,
+                                color: TrainingColors.primaryDark,
+                                size: 19,
+                              ),
+                              label: const Text('لماذا هذا التمرين؟'),
+                              labelStyle: TrainingText.body.copyWith(
+                                color: TrainingColors.primaryDark,
+                                fontWeight: FontWeight.w700,
+                              ),
+                              backgroundColor: TrainingColors.mint,
+                              side: BorderSide.none,
+                              shape: const StadiumBorder(),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 10,
+                              ),
+                              onPressed: _isLoading || _isStartingExercise
+                                  ? null
+                                  : () {
+                                      final recommendation =
+                                          message['recommendation']
+                                              as Map<String, dynamic>;
 
-                            if (!mounted) return;
+                                      _messageController.text =
+                                          'لماذا اخترت لي هذا التمرين؟';
 
-                            ErrorSnackBar.show(
-                              context,
-                              'تعذر بدء التمرين، حاول مرة أخرى.',
-                            );
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 10,
-                        children: [
-                          ActionChip(
-                            avatar: Icon(
-                              Icons.info_outline_rounded,
-                              color: TrainingColors.primaryDark,
-                              size: 19,
+                                      _sendMessage(
+                                        explanationOnly: true,
+                                        apiMessage:
+                                            'اشرح لي لماذا اخترت لي هذا التمرين تحديدًا، '
+                                            'وكيف يساعدني في تحسين طلاقة الكلام. '
+                                            'التمرين: ${recommendation['exercise_type']}، '
+                                            'المستوى: ${recommendation['difficulty']}.',
+                                      );
+                                    },
                             ),
-                            label: const Text('لماذا هذا التمرين؟'),
-                            labelStyle: TrainingText.body.copyWith(
-                              color: TrainingColors.primaryDark,
-                              fontWeight: FontWeight.w700,
-                            ),
-                            backgroundColor: TrainingColors.mint,
-                            side: BorderSide.none,
-                            shape: const StadiumBorder(),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 10,
-                            ),
-                            onPressed: _isLoading || _isStartingExercise
-                                ? null
-                                : () {
-                                    final recommendation =
-                                        message['recommendation']
-                                            as Map<String, dynamic>;
+                            ActionChip(
+                              avatar: Icon(
+                                Icons.autorenew_rounded,
+                                color: TrainingColors.primaryDark,
+                                size: 19,
+                              ),
+                              label: const Text('اقترح تمرينًا آخر'),
+                              labelStyle: TrainingText.body.copyWith(
+                                color: TrainingColors.primaryDark,
+                                fontWeight: FontWeight.w700,
+                              ),
+                              backgroundColor: TrainingColors.mint,
+                              side: BorderSide.none,
+                              shape: const StadiumBorder(),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 10,
+                              ),
+                              onPressed: _isLoading || _isStartingExercise
+                                  ? null
+                                  : () {
+                                      final previous =
+                                          message['recommendation']
+                                              as Map<String, dynamic>;
 
-                                    _messageController.text =
-                                        'لماذا اخترت لي هذا التمرين؟';
+                                      _messageController.text =
+                                          'اقترح لي تمرينًا آخر';
 
-                                    _sendMessage(
-                                      explanationOnly: true,
-                                      apiMessage:
-                                          'اشرح لي لماذا اخترت لي هذا التمرين تحديدًا، '
-                                          'وكيف يساعدني في تحسين طلاقة الكلام. '
-                                          'التمرين: ${recommendation['exercise_type']}، '
-                                          'المستوى: ${recommendation['difficulty']}.',
-                                    );
-                                  },
+                                      _sendMessage(
+                                        apiMessage:
+                                            'اقترح لي تمرينًا آخر مناسبًا ومختلفًا عن السابق. '
+                                            'التوصية السابقة كانت: '
+                                            'الفئة ${previous['category']}، '
+                                            'النوع ${previous['exercise_type']}، '
+                                            'المستوى ${previous['difficulty']}. '
+                                            '${previous['category'] == 'scenarios' ? 'معرّف السيناريو السابق: ${previous['scenario_id']}.' : ''}',
+                                      );
+                                    },
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                    ),
+                  if (message['role'] != 'recommendation')
+                    Align(
+                      alignment: message['role'] == 'user'
+                          ? Alignment.centerLeft
+                          : Alignment.centerRight,
+                      child: Container(
+                        constraints: const BoxConstraints(maxWidth: 300),
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: message['role'] == 'user'
+                              ? TrainingColors.primary
+                              : TrainingColors.mint,
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Text(
+                          message['content'] ?? '',
+                          textDirection: TextDirection.rtl,
+                          style: TrainingText.body.copyWith(
+                            color: message['role'] == 'user'
+                                ? Colors.white
+                                : TrainingColors.primaryDark,
                           ),
-                          ActionChip(
-                            avatar: Icon(
-                              Icons.autorenew_rounded,
-                              color: TrainingColors.primaryDark,
-                              size: 19,
-                            ),
-                            label: const Text('اقترح تمرينًا آخر'),
-                            labelStyle: TrainingText.body.copyWith(
-                              color: TrainingColors.primaryDark,
-                              fontWeight: FontWeight.w700,
-                            ),
-                            backgroundColor: TrainingColors.mint,
-                            side: BorderSide.none,
-                            shape: const StadiumBorder(),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 10,
-                            ),
-                            onPressed: _isLoading || _isStartingExercise
-                                ? null
-                                : () {
-                                    final previous =
-                                        message['recommendation']
-                                            as Map<String, dynamic>;
-
-                                    _messageController.text =
-                                        'اقترح لي تمرينًا آخر';
-
-                                    _sendMessage(
-                                      apiMessage:
-                                          'اقترح لي تمرينًا آخر مناسبًا ومختلفًا عن السابق. '
-                                          'التوصية السابقة كانت: '
-                                          'الفئة ${previous['category']}، '
-                                          'النوع ${previous['exercise_type']}، '
-                                          'المستوى ${previous['difficulty']}. '
-                                          '${previous['category'] == 'scenarios' ? 'معرّف السيناريو السابق: ${previous['scenario_id']}.' : ''}',
-                                    );
-                                  },
-                          ),
-                        ],
+                        ),
                       ),
-                      const SizedBox(height: 12),
-                    ],
-                  ),
-                if (message['role'] != 'recommendation')
+                    ),
+                ],
+                if (_isLoading) ...[
                   Align(
-                    alignment: message['role'] == 'user'
-                        ? Alignment.centerLeft
-                        : Alignment.centerRight,
+                    alignment: Alignment.centerRight,
                     child: Container(
-                      constraints: const BoxConstraints(maxWidth: 300),
                       margin: const EdgeInsets.only(bottom: 12),
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 14,
+                      ),
                       decoration: BoxDecoration(
-                        color: message['role'] == 'user'
-                            ? TrainingColors.primary
-                            : TrainingColors.mint,
+                        color: TrainingColors.mint,
                         borderRadius: BorderRadius.circular(18),
                       ),
-                      child: Text(
-                        message['content'] ?? '',
-                        textDirection: TextDirection.rtl,
-                        style: TrainingText.body.copyWith(
-                          color: message['role'] == 'user'
-                              ? Colors.white
-                              : TrainingColors.primaryDark,
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: TrainingColors.primary,
                         ),
                       ),
                     ),
                   ),
+                ],
               ],
-              if (_isLoading) ...[
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 14,
-                    ),
-                    decoration: BoxDecoration(
-                      color: TrainingColors.mint,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: TrainingColors.primary,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        bottomNavigationBar: SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              16,
-              16,
-              16 + MediaQuery.of(context).viewInsets.bottom,
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _messageController,
-                    onChanged: (value) {
-                      setState(() {
-                        _hasMessage = value.trim().isNotEmpty;
-                      });
-                    },
-                    textDirection: TextDirection.rtl,
-                    minLines: 1,
-                    maxLines: 4,
-                    maxLength: 10000,
-                    maxLengthEnforcement: MaxLengthEnforcement.enforced,
-                    decoration: InputDecoration(
-                      hintText: 'اكتب رسالتك هنا...',
-                      hintStyle: TrainingText.body,
-                      counterText: '',
-                      filled: true,
-                      fillColor: TrainingColors.surface,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(20),
-                        borderSide: BorderSide.none,
+          ),
+          bottomNavigationBar: SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                16 + MediaQuery.of(context).viewInsets.bottom,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _messageController,
+                      onChanged: (value) {
+                        setState(() {
+                          _hasMessage = value.trim().isNotEmpty;
+                        });
+                      },
+                      textDirection: TextDirection.rtl,
+                      minLines: 1,
+                      maxLines: 4,
+                      maxLength: 10000,
+                      maxLengthEnforcement: MaxLengthEnforcement.enforced,
+                      decoration: InputDecoration(
+                        hintText: 'اكتب رسالتك هنا...',
+                        hintStyle: TrainingText.body,
+                        counterText: '',
+                        filled: true,
+                        fillColor: TrainingColors.surface,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(20),
+                          borderSide: BorderSide.none,
+                        ),
                       ),
+                      onTapOutside: (_) {
+                        FocusScope.of(context).unfocus();
+                      },
                     ),
-                    onTapOutside: (_) {
-                      FocusScope.of(context).unfocus();
-                    },
                   ),
-                ),
-                const SizedBox(width: 10),
-                IconButton.filled(
-                  onPressed: !_hasMessage || _isLoading || _isStartingExercise
-                      ? null
-                      : () => _sendMessage(),
-                  style: IconButton.styleFrom(
-                    backgroundColor: TrainingColors.primary,
-                    foregroundColor: Colors.white,
+                  const SizedBox(width: 10),
+                  IconButton.filled(
+                    onPressed: !_hasMessage || _isLoading || _isStartingExercise
+                        ? null
+                        : () => _sendMessage(),
+                    style: IconButton.styleFrom(
+                      backgroundColor: TrainingColors.primary,
+                      foregroundColor: Colors.white,
+                    ),
+                    icon: const Icon(Icons.send_rounded),
                   ),
-                  icon: const Icon(Icons.send_rounded),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
